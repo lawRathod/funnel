@@ -1,16 +1,5 @@
 import { createEffect, createSignal, onMount, Show } from "solid-js";
-import {
-  Boxes,
-  ShieldCheck,
-  Download,
-  RotateCcw,
-  Wand2,
-  AlertTriangle,
-  Image as ImageIcon,
-  Brain,
-  Film,
-} from "lucide-solid";
-import Dropzone from "./components/Dropzone";
+import { Download, Film, Image as ImageIcon, RotateCcw, TriangleAlert, Wand2 } from "lucide-solid";
 import SettingsPanel from "./components/SettingsPanel";
 import { checkWebGpuSupport, DEPTH_MODELS } from "./lib/models";
 import type { DepthResult } from "./lib/depth";
@@ -359,89 +348,90 @@ export default function App() {
     }
   };
 
+  const isVideo = () => mediaKind() === "video";
+  const working = () => busy() || vBusy();
+  const hasSource = () => (isVideo() ? !!videoMeta() : !!sourceImg());
+  const isDone = () => (isVideo() ? !!videoOutUrl() : status() === "done");
+
+  const panelLabel = () => (isVideo() ? (vStage() ?? (videoMeta() ? "Video ready" : "Idle")) : statusLabel());
+  const panelTone = () => {
+    if (working()) return "busy";
+    if (isVideo() ? vStage() === "Failed" : status() === "error") return "danger";
+    return isDone() ? "success" : "neutral";
+  };
+  const fraction = () => (isVideo() ? vFrac() : progress());
+
   return (
-    <div class="min-h-screen hero-grid-bg">
-      {/* ── Navbar ─────────────────────────────────── */}
-      <header class="navbar max-w-5xl mx-auto px-4 pt-4">
-        <div class="flex-1 flex items-center gap-2.5">
-          <div class="bg-neutral text-neutral-content rounded-lg p-2">
-            <Boxes size={18} />
-          </div>
-          <div>
-            <p class="font-semibold tracking-tight leading-none">DepthSBS</p>
-            <p class="text-[11px] opacity-50 leading-none mt-0.5">2D → 3D · browser-only</p>
-          </div>
-        </div>
-        <div class="flex-none flex items-center gap-3">
-          <span class="text-xs opacity-60 hidden md:inline-flex items-center gap-1.5">
-            <ShieldCheck size={13} /> Private — no uploads
-          </span>
-          <a
-            class="link link-hover text-xs opacity-60"
-            href="https://huggingface.co/onnx-community/depth-anything-v2-small"
-            target="_blank"
-            rel="noreferrer"
-          >
-            HF model
-          </a>
-        </div>
-      </header>
+    <>
+      <pr-header name="DepthSBS">
+        <a class="pr-link" href="https://huggingface.co/onnx-community/depth-anything-v2-small">
+          HF model
+        </a>
+      </pr-header>
 
-      <main class="max-w-5xl mx-auto px-4 pb-14">
-        {/* ── Hero ─────────────────────────────────── */}
-        <section class="text-center pt-10 pb-8 max-w-2xl mx-auto">
-          <p class="text-[11px] font-medium uppercase tracking-[0.22em] opacity-45 mb-3">
-            Browser-only 2D → 3D
+      <main class="pr-container">
+        <div class="pr-intro">
+          <h1>Turn 2D photos & video into 3D SBS</h1>
+          <p>
+            Depth is estimated on your device, with no uploads and no queue. Export side-by-side
+            PNG, MP4 or MKV for VR headsets and 3D TVs.
           </p>
-          <h1 class="text-4xl sm:text-5xl font-semibold tracking-tight text-balance">
-            Turn 2D photos & video into 3D SBS
-          </h1>
-          <p class="opacity-60 mt-3 text-[15px]">
-            On-device depth estimation. No uploads, no queue — export side-by-side
-            PNG or {"MP4 / MKV (x264 / x265)"} for VR headsets and 3D TVs.
-          </p>
+          <ol class="pr-steps steps">
+            <li data-state={hasSource() ? "done" : undefined} aria-current={hasSource() ? undefined : "step"}>
+              Upload
+            </li>
+            <li
+              data-state={isDone() ? "done" : undefined}
+              aria-current={hasSource() && !isDone() ? "step" : undefined}
+            >
+              Depth + SBS
+            </li>
+            <li aria-current={isDone() ? "step" : undefined}>Export</li>
+          </ol>
+        </div>
 
-          <ul class="steps steps-horizontal w-full max-w-md mx-auto mt-6 text-xs">
-            <li class={`step ${sourceImg() ? "step-primary" : ""}`}>Upload</li>
-            <li class={`step ${status() === "done" ? "step-primary" : ""}`}>Depth + SBS</li>
-            <li class="step">Export</li>
-          </ul>
-        </section>
+        <div class="pr-workspace">
+          <div class="pr-stack">
+            <pr-dropzone
+              accept="image/png,image/jpeg,image/webp,video/*"
+              label={hasSource() ? "Drop a new file to replace" : "Drop an image or video, or click to browse"}
+              hint="JPG, PNG, WebP, MP4 or MKV. Stays on your device."
+              paste
+              on:pr-files={(e) => handleFile(e.detail[0])}
+            >
+              <button
+                type="button"
+                class="pr-button pr-button--sm"
+                onClick={handleSample}
+                disabled={loadingSample()}
+                aria-busy={loadingSample()}
+              >
+                {loadingSample() ? "Loading sample…" : "Try a sample photo"}
+              </button>
+            </pr-dropzone>
 
-        <Show when={error()}>
-          <div role="alert" class="alert alert-error alert-soft mb-4 text-sm">
-            <AlertTriangle size={16} />
-            <span>{error()}</span>
-            <button class="btn btn-xs btn-ghost ml-auto" onClick={() => setError(null)}>
-              Dismiss
-            </button>
-          </div>
-        </Show>
-
-        {/* ── Workspace ────────────────────────────── */}
-        <section class="grid gap-4 lg:grid-cols-[340px_1fr]">
-          <div class="flex flex-col gap-4">
-            <Dropzone
-              onFile={handleFile}
-              onSample={handleSample}
-              loadingSample={loadingSample()}
-              hasImage={!!sourceImg() || !!videoMeta()}
-            />
             {/* Media toggle — reflects what was dropped */}
-            <div class="join w-full">
-              <button
-                class={`btn btn-sm join-item flex-1 ${mediaKind() === "image" ? "btn-active" : ""}`}
-                onClick={() => setMediaKind("image")}
-              >
-                Photo
-              </button>
-              <button
-                class={`btn btn-sm join-item flex-1 ${mediaKind() === "video" ? "btn-active" : ""}`}
-                onClick={() => setMediaKind("video")}
-              >
+            <fieldset class="pr-segmented" aria-label="Media">
+              <label>
+                <input
+                  type="radio"
+                  name="media"
+                  checked={!isVideo()}
+                  onChange={() => setMediaKind("image")}
+                />
+                <ImageIcon size={14} /> Photo
+              </label>
+              <label>
+                <input
+                  type="radio"
+                  name="media"
+                  checked={isVideo()}
+                  onChange={() => setMediaKind("video")}
+                />
                 <Film size={14} /> Video
-              </button>
-            </div>
+              </label>
+            </fieldset>
+
             <SettingsPanel
               baseline={baseline()}
               setBaseline={setBaseline}
@@ -454,12 +444,13 @@ export default function App() {
               webGpu={webGpu()}
             />
 
-            <Show when={mediaKind() === "video"}>
-              <div class="grid grid-cols-2 gap-2">
-                <label class="form-control">
-                  <span class="label label-text text-[11px] opacity-60">Container</span>
+            <Show when={isVideo()}>
+              <section class="pr-panel" aria-labelledby="video-title">
+                <h2 id="video-title">Video output</h2>
+                <label class="pr-field">
+                  <span class="pr-label">Container</span>
                   <select
-                    class="select select-sm select-bordered"
+                    class="pr-select"
                     value={container()}
                     onChange={(e) => setContainer(e.currentTarget.value as VideoContainer)}
                   >
@@ -467,282 +458,220 @@ export default function App() {
                     <option value="mkv">MKV</option>
                   </select>
                 </label>
-                <label class="form-control">
-                  <span class="label label-text text-[11px] opacity-60">Codec</span>
+                <label class="pr-field">
+                  <span class="pr-label">Codec</span>
                   <select
-                    class="select select-sm select-bordered"
+                    class="pr-select"
                     value={codec()}
                     onChange={(e) => setCodec(e.currentTarget.value as VideoCodec)}
                   >
                     <option value="x264">x264 (fast)</option>
                     <option value="x265">x265 (slow)</option>
                   </select>
+                  <span class="pr-hint">
+                    30 fps, up to 480 frames, up to 512px wide, no sound. x265 is 5–10× slower.
+                  </span>
                 </label>
-              </div>
-              <p class="text-[11px] opacity-50">
-                30 fps · ≤480 frames · ≤512px · silent · x265 is 5–10× slower in wasm.
-              </p>
+              </section>
             </Show>
 
-            <Show
-              when={mediaKind() === "video"}
-              fallback={
             <button
-              class="btn btn-primary w-full"
-              onClick={handleConvert}
-              disabled={!sourceImg() || busy()}
+              type="button"
+              class="pr-button pr-button--primary pr-button--block"
+              onClick={() => (isVideo() ? handleConvertVideo() : handleConvert())}
+              disabled={!hasSource() || working()}
+              aria-busy={working()}
             >
-              {busy() ? (
-                <span class="loading loading-spinner loading-sm" />
-              ) : (
-                <Wand2 size={16} />
-              )}
-              {status() === "done" ? "Re-run depth" : "Convert to 3D"}
+              <Wand2 size={16} />
+              {isVideo() ? "Convert video to 3D" : status() === "done" ? "Re-run depth" : "Convert to 3D"}
             </button>
-              }
+            <button
+              type="button"
+              class="pr-button pr-button--ghost pr-button--sm"
+              onClick={handleReset}
+              disabled={!sourceImg() && !videoMeta()}
             >
-              <button
-                class="btn btn-primary w-full"
-                onClick={handleConvertVideo}
-                disabled={!videoMeta() || vBusy()}
-              >
-                {vBusy() ? (
-                  <span class="loading loading-spinner loading-sm" />
-                ) : (
-                  <Wand2 size={16} />
-                )}
-                Convert video to 3D
-              </button>
-            </Show>
-            <div class="flex items-center justify-between">
-              <p class="text-[11px] opacity-50">
-                Model downloads once (~30 MB), then runs offline.
-              </p>
-              <button
-                class="btn btn-xs btn-ghost opacity-60"
-                onClick={handleReset}
-                disabled={!sourceImg() && !videoMeta()}
-                title="Clear"
-              >
-                <RotateCcw size={12} /> Reset
-              </button>
-            </div>
+              <RotateCcw size={14} /> Reset
+            </button>
           </div>
 
-          {/* Right: input | output + SBS */}
-          <div class="card bg-base-100 border border-base-content/10 rounded-2xl overflow-hidden">
-            <div class="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 pt-4 text-xs">
-              <span class="opacity-60">{statusLabel()}</span>
-              <Show when={usedDevice()}>
-                <span class="opacity-60">· {usedDevice() === "webgpu" ? "WebGPU" : "WASM"}</span>
-              </Show>
-              <Show when={depthMs() != null}>
-                <span class="opacity-60 tabular-nums">
-                  · depth {fmtMs(depthMs()!)}
-                  <Show when={sbsMs() != null}> · sbs {fmtMs(sbsMs()!)}</Show>
-                </span>
-              </Show>
-              <Show when={sourceImg()}>
-                <span class="opacity-40 ml-auto tabular-nums">
-                  {sourceImg()?.naturalWidth} × {sourceImg()?.naturalHeight}
-                </span>
-              </Show>
-              <Show when={mediaKind() === "video" && videoMeta()}>
-                <span class="opacity-60">
-                  {vStage() ?? "Video ready"} · {Math.round(videoMeta()!.duration)}s · {videoMeta()!.width}×{videoMeta()!.height}
-                </span>
-              </Show>
-              <Show when={mediaKind() === "video" && vBusy()}>
-                {Number.isFinite(vFrac()) ? (
-                  <progress
-                    class="progress progress-neutral w-full mt-1"
-                    value={Math.round(vFrac()! * 100)}
-                    max="100"
-                  />
-                ) : (
-                  <progress class="progress progress-neutral w-full mt-1" max="100" />
-                )}
-              </Show>
-              <Show when={busy()}>
-                {Number.isFinite(progress()) ? (
-                  <progress
-                    class="progress progress-neutral w-full mt-1"
-                    value={Math.round(progress()! * 100)}
-                    max="100"
-                  />
-                ) : (
-                  // No `value` prop at all: Solid assigns `node.value = undefined`
-                  // (= NaN, throws) if the prop exists with `undefined`.
-                  <progress class="progress progress-neutral w-full mt-1" max="100" />
-                )}
-              </Show>
-            </div>
+          <div class="pr-stack">
+            <Show when={error()}>
+              <div role="alert" class="pr-alert" data-tone="danger">
+                <TriangleAlert size={16} />
+                <span>{error()}</span>
+                <button
+                  type="button"
+                  class="pr-button pr-button--ghost pr-button--sm"
+                  onClick={() => setError(null)}
+                >
+                  Dismiss
+                </button>
+              </div>
+            </Show>
 
-            <div class="p-5 flex flex-col gap-5">
-              <Show when={mediaKind() === "video"}>
+            <section class="pr-panel" aria-label="Result">
+              <div class="pr-row pr-row--between">
+                <span class="pr-status" role="status" data-tone={panelTone()}>{panelLabel()}</span>
+                <div class="pr-meta">
+                  <Show when={usedDevice()}>
+                    <span>{usedDevice() === "webgpu" ? "WebGPU" : "WASM"}</span>
+                  </Show>
+                  <Show when={!isVideo() && depthMs() != null}>
+                    <span>Depth {fmtMs(depthMs()!)}</span>
+                  </Show>
+                  <Show when={!isVideo() && sbsMs() != null}>
+                    <span>SBS {fmtMs(sbsMs()!)}</span>
+                  </Show>
+                  <Show when={!isVideo() && sourceImg()}>
+                    {(img) => <span>{img().naturalWidth} × {img().naturalHeight}</span>}
+                  </Show>
+                  <Show when={isVideo() && videoMeta()}>
+                    {(meta) => <span>{Math.round(meta().duration)}s, {meta().width} × {meta().height}</span>}
+                  </Show>
+                </div>
+              </div>
+
+              <Show when={working()}>
+                {/* No `value` prop at all while unknown: Solid assigns `node.value = undefined`
+                    (= NaN, throws) if the prop exists with `undefined`. */}
+                <Show
+                  when={Number.isFinite(fraction())}
+                  fallback={<progress class="pr-progress" max="100" aria-label={panelLabel()} />}
+                >
+                  <progress
+                    class="pr-progress"
+                    value={Math.round(fraction()! * 100)}
+                    max="100"
+                    aria-label={panelLabel()}
+                  />
+                </Show>
+              </Show>
+
+              <Show when={isVideo()}>
                 <Show
                   when={videoMeta()}
                   fallback={
-                    <div class="rounded-xl bg-base-200/50 min-h-[360px] flex flex-col items-center justify-center gap-3 text-center p-8">
-                      <div class="opacity-30">
-                        <Film size={28} />
-                      </div>
-                      <p class="font-medium text-sm">No video yet</p>
-                      <p class="text-sm opacity-50 max-w-xs">
-                        Drop an MP4 / MKV / WebM — frames are sampled, depth-warped,
-                        and encoded to SBS {container().toUpperCase()} ({codec()}).
+                    <div class="pr-empty">
+                      <Film size={24} />
+                      <strong>No video yet</strong>
+                      <p>
+                        Drop an MP4, MKV or WebM. Frames are sampled, depth-warped and encoded to
+                        SBS {container().toUpperCase()} ({codec()}).
                       </p>
                     </div>
                   }
                 >
-                  <div class="grid gap-5 md:grid-cols-2">
-                    <div>
-                      <p class="text-[11px] font-medium uppercase tracking-widest opacity-45 mb-2">
-                        Input video
-                      </p>
-                      <video
-                        src={videoUrl()}
-                        controls
-                        muted
-                        playsinline
-                        class="rounded-xl w-full max-h-[360px] bg-base-200/60 border border-base-content/10"
-                      />
-                      <p class="text-[11px] opacity-50 mt-1">{videoName()}</p>
-                    </div>
-                    <div>
-                      <p class="text-[11px] font-medium uppercase tracking-widest opacity-45 mb-2">
-                        3D SBS preview (first frame)
-                      </p>
-                      <canvas
-                        ref={sbsCanvasRef}
-                        class="sbs-canvas rounded-xl w-full max-h-[360px] object-contain bg-base-200/60 border border-base-content/10"
-                      />
-                    </div>
+                  <div class="pr-grid">
+                    <figure class="pr-figure">
+                      <figcaption>Input video</figcaption>
+                      <video src={videoUrl()} controls muted playsinline class="pr-media" />
+                      <span class="pr-hint">{videoName()}</span>
+                    </figure>
+                    <figure class="pr-figure">
+                      <figcaption>3D SBS preview (first frame)</figcaption>
+                      <canvas ref={sbsCanvasRef} class="pr-media" />
+                    </figure>
                   </div>
                   <Show when={videoOutUrl()}>
-                    <div>
-                      <p class="text-[11px] font-medium uppercase tracking-widest opacity-45 mb-2">
-                        3D SBS output · {container().toUpperCase()} {codec()}
-                      </p>
-                      <video
-                        src={videoOutUrl()!}
-                        controls
-                        playsinline
-                        class="rounded-xl w-full max-h-[400px] bg-black border border-base-content/10"
-                      />
-                      <div class="mt-3">
-                        <a class="btn btn-primary btn-sm" href={videoOutUrl()!} download={`${videoName().replace(/\.[a-z0-9]+$/i, "") || "video"}.sbs-${format()}.${container()}`}>
-                          <Download size={14} /> Download {container().toUpperCase()}
-                        </a>
-                      </div>
-                    </div>
+                    {(url) => (
+                      <figure class="pr-figure">
+                        <figcaption>
+                          3D SBS output, {container().toUpperCase()} {codec()}
+                          <a
+                            class="pr-button pr-button--sm"
+                            href={url()}
+                            download={`${videoName().replace(/\.[a-z0-9]+$/i, "") || "video"}.sbs-${format()}.${container()}`}
+                          >
+                            <Download size={14} /> Download {container().toUpperCase()}
+                          </a>
+                        </figcaption>
+                        <video src={url()} controls playsinline class="pr-media" />
+                      </figure>
+                    )}
                   </Show>
                 </Show>
               </Show>
-              <Show
-                when={mediaKind() === "image" && sourceImg()}
-                fallback={
-                  <div class="rounded-xl bg-base-200/50 min-h-[360px] flex flex-col items-center justify-center gap-3 text-center p-8">
-                    <div class="opacity-30">
-                      <ImageIcon size={28} />
+
+              <Show when={!isVideo()}>
+                <Show
+                  when={sourceImg()}
+                  fallback={
+                    <div class="pr-empty">
+                      <ImageIcon size={24} />
+                      <strong>No image yet</strong>
+                      <p>Upload a photo or try the sample. Input, depth map and SBS appear here.</p>
                     </div>
-                    <p class="font-medium text-sm">No image yet</p>
-                    <p class="text-sm opacity-50 max-w-xs">
-                      Upload a photo or try the sample — input, depth output, and
-                      SBS appear here.
-                    </p>
-                  </div>
-                }
-              >
-                {/* Input vs model output */}
-                <div class="grid gap-5 md:grid-cols-2">
-                  <div>
-                    <p class="text-[11px] font-medium uppercase tracking-widest opacity-45 mb-2">
-                      Input
-                    </p>
-                    <img
-                      src={sourceUrl()}
-                      alt="Input 2D"
-                      class="rounded-xl w-full max-h-[360px] object-contain bg-base-200/60 border border-base-content/10"
-                    />
-                  </div>
-                  <div>
-                    <p class="text-[11px] font-medium uppercase tracking-widest opacity-45 mb-2">
-                      Depth map
-                    </p>
-                    <Show
-                      when={depth()}
-                      fallback={
-                        <div class="rounded-xl border border-dashed border-base-content/20 min-h-[220px] h-full flex flex-col items-center justify-center gap-2 p-8 text-center">
-                          <div class={`opacity-30 ${busy() ? "animate-pulse" : ""}`}>
-                            <Brain size={22} />
+                  }
+                >
+                  <div class="pr-grid">
+                    <figure class="pr-figure">
+                      <figcaption>Input</figcaption>
+                      <pr-zoom label="View input full size">
+                        <img src={sourceUrl()} alt="Input 2D" class="pr-media" />
+                      </pr-zoom>
+                    </figure>
+                    <figure class="pr-figure">
+                      <figcaption>Depth map</figcaption>
+                      <Show
+                        when={depth()}
+                        fallback={
+                          <div class="pr-empty">
+                            <p>{busy() ? statusLabel() : "Run Convert to 3D to generate depth."}</p>
                           </div>
-                          <p class="text-sm opacity-60">
-                            {busy() ? statusLabel() : "Run Convert to 3D to generate depth."}
-                          </p>
-                        </div>
-                      }
-                    >
-                      <canvas
-                        ref={depthCanvasRef}
-                        class="rounded-xl w-full max-h-[360px] object-contain bg-base-200/60 border border-base-content/10"
-                      />
-                    </Show>
+                        }
+                      >
+                        <pr-zoom label="View depth map full size">
+                          <canvas ref={depthCanvasRef} class="pr-media" />
+                        </pr-zoom>
+                      </Show>
+                    </figure>
                   </div>
-                </div>
 
-                {/* SBS output */}
-                <div>
-                  <div class="flex items-baseline gap-3 mb-2">
-                    <p class="text-[11px] font-medium uppercase tracking-widest opacity-45">
+                  <figure class="pr-figure">
+                    <figcaption>
                       3D SBS
-                    </p>
-                    <Show when={status() === "done"}>
-                      <span class="text-[11px] opacity-50">ready to export</span>
-                    </Show>
-                  </div>
-                  <canvas
-                    ref={sbsCanvasRef}
-                    class="sbs-canvas rounded-xl w-full max-h-[400px] object-contain border border-base-content/10"
-                  />
-                  <div class="flex flex-wrap items-center gap-3 mt-3">
-                    <button
-                      class="btn btn-primary btn-sm"
-                      onClick={handleDownload}
-                      disabled={status() !== "done"}
-                    >
-                      <Download size={14} /> Download PNG
-                    </button>
-                    <span class="text-[11px] opacity-50">
-                      {format() === "sbs-half" ? "Half-SBS · headsets & YouTube 3D" : "Full-SBS · max quality, double width"}
+                      <button
+                        type="button"
+                        class="pr-button pr-button--sm"
+                        onClick={handleDownload}
+                        disabled={status() !== "done"}
+                      >
+                        <Download size={14} /> Download PNG
+                      </button>
+                    </figcaption>
+                    <pr-zoom label="View 3D SBS full size">
+                      <canvas ref={sbsCanvasRef} class="pr-media" />
+                    </pr-zoom>
+                    <span class="pr-hint">
+                      {format() === "sbs-half"
+                        ? "Half-SBS suits headsets and YouTube 3D."
+                        : "Full-SBS keeps full quality at double width."}
                     </span>
-                  </div>
-                </div>
+                  </figure>
+                </Show>
               </Show>
-            </div>
+            </section>
           </div>
-        </section>
+        </div>
 
-        {/* ── Roadmap strip ────────────────────────── */}
-        <section class="grid sm:grid-cols-3 gap-3 mt-6">
-          {[
-            { t: "Images", d: "JPG / PNG / WebP → depth + SBS Half & Full, eye swap, strength.", on: true },
-            { t: "Depth", d: "Depth Anything V2 Small on WebGPU, q4 quantized, WASM fallback.", on: true },
-            { t: "Video", d: "MP4 / MKV in → SBS MP4 / MKV out, x264 or x265, 30 fps, silent.", on: true },
-          ].map((c) => (
-            <div class="rounded-2xl border border-base-content/10 p-4">
-              <p class="text-[11px] font-medium uppercase tracking-widest opacity-45">
-                {c.t} · {c.on ? "Live" : "Roadmap"}
-              </p>
-              <p class="text-[13px] opacity-70 mt-1.5 leading-relaxed">{c.d}</p>
-            </div>
-          ))}
-        </section>
-
-        <footer class="text-center text-[11px] opacity-40 mt-8">
-          DepthSBS · SolidJS + daisyUI · depth: onnx-community/depth-anything-v2-small · no tracking, no uploads
-        </footer>
+        <dl class="pr-list about">
+          <div>
+            <dt>Images</dt>
+            <dd>JPG, PNG or WebP to depth and SBS Half or Full, with eye swap and strength.</dd>
+          </div>
+          <div>
+            <dt>Depth</dt>
+            <dd>Depth Anything V2 Small on WebGPU, q4 quantized, with a WASM fallback.</dd>
+          </div>
+          <div>
+            <dt>Video</dt>
+            <dd>MP4 or MKV in, SBS MP4 or MKV out. x264 or x265, 30 fps, silent.</dd>
+          </div>
+        </dl>
       </main>
-    </div>
+
+      <pr-footer source="https://github.com/lawRathod/funnel">No tracking, no uploads.</pr-footer>
+    </>
   );
 }

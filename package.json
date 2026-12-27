@@ -12,12 +12,9 @@
     "@ffmpeg/core": "0.12.10",
     "@ffmpeg/ffmpeg": "^0.12.15",
     "@huggingface/transformers": "^4.3.0",
-    "@tailwindcss/vite": "^4.3.3",
-    "daisyui": "^5.7.42",
     "lucide-solid": "^1.47.0",
     "prats-ui": "^0.1.0",
-    "solid-js": "^1.9.15",
-    "tailwindcss": "^4.3.3"
+    "solid-js": "^1.9.15"
   },
   "devDependencies": {
     "@types/node": "^24.13.3",

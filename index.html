@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="lofi">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
@@ -8,10 +8,19 @@
       name="description"
       content="DepthSBS — free browser-only 2D to 3D SBS image converter. Private, fast, no uploads. WebGPU depth coming soon."
     />
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0a0a0b" media="(prefers-color-scheme: dark)" />
+    <script>
+      // Runs before first paint so a saved theme never flashes.
+      try {
+        const theme = localStorage.getItem('theme')
+        if (theme) document.documentElement.dataset.theme = theme
+      } catch {}
+    </script>
     <title>DepthSBS — 2D → 3D Image Converter</title>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root" style="display: contents"></div>
     <script type="module" src="/src/index.tsx"></script>
   </body>
 </html>

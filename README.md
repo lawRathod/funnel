@@ -1,6 +1,6 @@
 # DepthSBS — 2D → 3D image converter (browser-only)
 
-SolidJS + Vite + Tailwind v4 + daisyUI. Converts 2D images to side-by-side (SBS)
+SolidJS + Vite + [prats-ui](https://github.com/lawRathod/design-system). Converts 2D images to side-by-side (SBS)
 3D for VR headsets & 3D TVs. 100% client-side — no uploads, no server.
 
 ## Quickstart
@@ -48,6 +48,6 @@ first Convert, not first paint).
 ## Stack
 
 - [SolidJS](https://solidjs.com) + [Vite](https://vite.dev)
-- [Tailwind CSS v4](https://tailwindcss.com) + [daisyUI](https://daisyui.com) (`abyss` theme)
+- [prats-ui](https://lawrathod.github.io/design-system/), the design system shared with the other apps
 - [lucide-solid](https://lucide.dev) icons
 - Bun as runtime & package manager

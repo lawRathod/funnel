@@ -1,10 +1,9 @@
 import { defineConfig } from 'vite'
 import solid from 'vite-plugin-solid'
-import tailwindcss from '@tailwindcss/vite'
 
 export default defineConfig({
   base: '/funnel/',
-  plugins: [solid(), tailwindcss()],
+  plugins: [solid()],
   build: {
     target: 'esnext',
     outDir: 'dist/funnel',
